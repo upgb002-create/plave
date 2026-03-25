@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLAVE 성장 분석</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #07080d;
+  --surface: #0e1018;
+  --surface2: #14161f;
+  --border: rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.14);
+  --text: #f0f2fa;
+  --muted: #6b7192;
+
+  --blue:   #4a8eff;
+  --purple: #9b6dff;
+  --pink:   #ff5fa0;
+  --red:    #ff4f4f;
+  --green:  #2ddc8a;
+
+  --blue-bg:   rgba(74,142,255,0.08);
+  --purple-bg: rgba(155,109,255,0.08);
+  --pink-bg:   rgba(255,95,160,0.08);
+  --red-bg:    rgba(255,79,79,0.08);
+  --green-bg:  rgba(45,220,138,0.08);
+
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'Noto Sans KR', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ─── Noise overlay ─── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.025;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ─── Mesh background blobs ─── */
+.blob {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+}
+.blob-1 { width: 500px; height: 500px; background: rgba(74,142,255,0.06); top: -100px; left: -100px; }
+.blob-2 { width: 400px; height: 400px; background: rgba(155,109,255,0.06); top: 30%; right: -80px; }
+.blob-3 { width: 350px; height: 350px; background: rgba(45,220,138,0.05); bottom: 10%; left: 20%; }
+
+/* ─── Nav ─── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  padding: 0 40px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(7,8,13,0.8);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: linear-gradient(90deg, var(--blue), var(--purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.nav-links { display: flex; gap: 28px; }
+.nav-links a {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  letter-spacing: 0.08em;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--text); }
+
+/* ─── Page ─── */
+.page {
+  position: relative;
+  z-index: 1;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 100px 32px 100px;
+}
+
+/* ─── Hero ─── */
+.hero {
+  margin-bottom: 80px;
+  opacity: 0;
+  animation: fadeUp 0.8s ease forwards;
+}
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--blue);
+  margin-bottom: 20px;
+}
+.hero-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 24px; height: 1px;
+  background: var(--blue);
+}
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 10vw, 8.5rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  margin-bottom: 28px;
+}
+.hero-title .line2 {
+  display: block;
+  background: linear-gradient(100deg, var(--purple), var(--pink), var(--red));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero-desc {
+  max-width: 520px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin-bottom: 36px;
+}
+.hero-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-tag {
+  font-size: 11px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  border: 1px solid;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  user-select: none;
+}
+.hero-tag:hover { transform: translateY(-1px); }
+.hero-tag.blue  { border-color: var(--blue);   color: var(--blue);   }
+.hero-tag.blue:hover  { background: var(--blue-bg); }
+.hero-tag.purple{ border-color: var(--purple); color: var(--purple); }
+.hero-tag.purple:hover{ background: var(--purple-bg); }
+.hero-tag.pink  { border-color: var(--pink);   color: var(--pink);   }
+.hero-tag.pink:hover  { background: var(--pink-bg); }
+.hero-tag.red   { border-color: var(--red);    color: var(--red);    }
+.hero-tag.red:hover   { background: var(--red-bg); }
+.hero-tag.green { border-color: var(--green);  color: var(--green);  }
+.hero-tag.green:hover { background: var(--green-bg); }
+
+/* ─── Section ─── */
+.section { margin-bottom: 72px; }
+.section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.section-num {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.section-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ─── KPI grid ─── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 20px 18px;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+.kpi-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.kpi-card:hover { transform: translateY(-4px); }
+.kpi-card:hover::after { opacity: 1; }
+.kpi-card.blue  { --c: var(--blue);   --cbg: var(--blue-bg);   }
+.kpi-card.purple{ --c: var(--purple); --cbg: var(--purple-bg); }
+.kpi-card.pink  { --c: var(--pink);   --cbg: var(--pink-bg);   }
+.kpi-card.green { --c: var(--green);  --cbg: var(--green-bg);  }
+.kpi-card:hover { border-color: var(--c); box-shadow: 0 0 24px var(--cbg); }
+.kpi-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.kpi-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: var(--cbg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.kpi-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: var(--green-bg);
+  color: var(--green);
+  font-weight: 500;
+}
+.kpi-value {
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.kpi-label { font-size: 11px; color: var(--muted); }
+.kpi-accent-line {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--c);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+.kpi-card:hover .kpi-accent-line { transform: scaleX(1); }
+
+/* ─── Pillar tabs ─── */
+.pillar-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.pillar-tab {
+  padding: 8px 20px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--font-body);
+}
+.pillar-tab:hover { border-color: var(--border2); color: var(--text); }
+.pillar-tab.active-blue   { border-color: var(--blue);   background: var(--blue-bg);   color: var(--blue);   }
+.pillar-tab.active-purple { border-color: var(--purple); background: var(--purple-bg); color: var(--purple); }
+.pillar-tab.active-green  { border-color: var(--green);  background: var(--green-bg);  color: var(--green);  }
+
+.pillar-content { display: none; }
+.pillar-content.active { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; animation: fadeIn 0.3s ease; }
+
+.pillar-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+}
+.pillar-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.pillar-panel-title {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.pillar-score-badge {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.pillar-panel-desc { font-size: 12px; color: var(--muted); line-height: 1.8; margin-bottom: 16px; }
+.pillar-meter { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.pillar-meter-fill { height: 100%; border-radius: 2px; transition: width 1s cubic-bezier(0.16,1,0.3,1); }
+.pillar-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.pillar-ptag {
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1px solid;
+}
+
+/* ─── Chart section ─── */
+.chart-row {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 12px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px 24px;
+}
+.card-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+/* Sales bar */
+.sales-bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.sales-label { font-size: 12px; color: var(--muted); width: 76px; flex-shrink: 0; text-align: right; }
+.sales-track { flex: 1; height: 32px; background: var(--surface2); border-radius: 6px; overflow: hidden; cursor: pointer; }
+.sales-fill {
+  height: 100%;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 12px;
+  width: 0;
+  transition: width 1.2s cubic-bezier(0.16,1,0.3,1), filter 0.2s;
+}
+.sales-fill:hover { filter: brightness(1.25); }
+.sales-val { font-size: 12px; font-weight: 700; color: #fff; }
+
+/* Timeline */
+.timeline { position: relative; padding-left: 22px; }
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 8px; top: 6px; bottom: 6px;
+  width: 1px; background: var(--border);
+}
+.tl-item { position: relative; margin-bottom: 18px; cursor: pointer; }
+.tl-dot {
+  position: absolute;
+  left: -22px; top: 5px;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border2);
+  background: var(--surface);
+  transition: all 0.2s;
+}
+.tl-item:hover .tl-dot { transform: scale(1.4); }
+.tl-dot.dot-blue   { background: var(--blue);   border-color: var(--blue);   box-shadow: 0 0 8px var(--blue-bg); }
+.tl-dot.dot-purple { background: var(--purple); border-color: var(--purple); box-shadow: 0 0 8px var(--purple-bg); }
+.tl-dot.dot-pink   { background: var(--pink);   border-color: var(--pink);   box-shadow: 0 0 8px var(--pink-bg); }
+.tl-dot.dot-red    { background: var(--red);    border-color: var(--red);    box-shadow: 0 0 8px var(--red-bg); }
+.tl-dot.dot-green  { background: var(--green);  border-color: var(--green);  box-shadow: 0 0 8px var(--green-bg); }
+.tl-date { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+.tl-event { font-size: 12px; color: var(--text); }
+.tl-badge {
+  display: inline-block;
+  font-size: 10px;
+  padding: 1px 9px;
+  border-radius: 20px;
+  margin-top: 4px;
+  font-weight: 500;
+  border: 1px solid;
+}
+
+/* ─── Score + Donut ─── */
+.bottom-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+}
+.score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
+.score-item {}
+.score-head { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.score-name { font-size: 11px; color: var(--muted); }
+.score-num  { font-size: 11px; font-weight: 700; }
+.score-track { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+.score-fill  { height: 100%; border-radius: 2px; width: 0; transition: width 1.4s cubic-bezier(0.16,1,0.3,1); }
+
+.donut-inner {
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.donut-canvas-wrap { position: relative; width: 160px; height: 160px; }
+.donut-canvas-wrap canvas { width: 160px !important; height: 160px !important; }
+.leg-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.leg-item { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; transition: opacity 0.2s; }
+.leg-item:hover { opacity: 0.75; }
+.leg-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.leg-label { color: var(--muted); flex: 1; }
+.leg-pct { font-weight: 700; }
+
+/* ─── Members ─── */
+.members-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.member-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px 24px;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+.member-card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  transition: width 0.25s ease;
+}
+.member-card.blue::before  { background: var(--blue); }
+.member-card.green::before { background: var(--green); }
+.member-card:hover { transform: translateX(4px); }
+.member-card.blue:hover  { border-color: var(--blue);  box-shadow: -4px 0 20px var(--blue-bg); }
+.member-card.green:hover { border-color: var(--green); box-shadow: -4px 0 20px var(--green-bg); }
+.member-role {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.member-names {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 10px;
+  letter-spacing: 0.02em;
+}
+.member-desc { font-size: 12px; color: var(--muted); line-height: 1.8; }
+.member-expand {
+  margin-top: 14px;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.4s ease;
+}
+.member-expand-inner {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.member-card.open .member-expand { max-height: 200px; }
+.member-toggle {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; margin-top: 12px;
+  transition: color 0.2s;
+}
+.member-card.blue  .member-toggle { color: var(--blue); }
+.member-card.green .member-toggle { color: var(--green); }
+.toggle-arrow { transition: transform 0.3s; display: inline-block; }
+.member-card.open .toggle-arrow { transform: rotate(180deg); }
+
+/* ─── Tooltip ─── */
+.tooltip {
+  position: fixed;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--text);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s, transform 0.15s;
+  z-index: 500;
+  white-space: nowrap;
+}
+.tooltip.show { opacity: 1; transform: translateY(0); }
+
+/* ─── Animations ─── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.reveal { opacity: 0; transform: translateY(18px); }
+.reveal.visible { animation: fadeUp 0.6s ease forwards; }
+
+/* ─── Responsive ─── */
+@media (max-width: 900px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .chart-row, .bottom-row { grid-template-columns: 1fr; }
+  .pillar-content.active { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .page { padding: 90px 18px 80px; }
+  .members-grid, .score-grid { grid-template-columns: 1fr; }
+  nav { padding: 0 18px; }
+  .nav-links { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<!-- Nav -->
+<nav>
+  <div class="nav-logo">PLAVE ANALYSIS</div>
+  <div class="nav-links">
+    <a href="#kpi">지표</a>
+    <a href="#pillars">전략</a>
+    <a href="#chart">성과</a>
+    <a href="#members">멤버</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-eyebrow">Virtual Idol · K-Pop Innovation</div>
+    <h1 class="hero-title">
+      PLAVE<br>
+      <span class="line2">성장 분석</span>
+    </h1>
+    <p class="hero-desc">
+      버추얼 아이돌 플레이브의 성공 공식 — 기술적 초격차, 자체 제작 역량, 휴머니즘이 결합되어 K-팝 산업의 새로운 패러다임을 정의하다.
+    </p>
+    <div class="hero-tags">
+      <span class="hero-tag blue">실시간 렌더링</span>
+      <span class="hero-tag purple">자체 작곡</span>
+      <span class="hero-tag pink">휴머니즘</span>
+      <span class="hero-tag red">밀리언셀러</span>
+      <span class="hero-tag green">글로벌 팬덤</span>
+    </div>
+  </section>
+
+  <!-- KPI -->
+  <section class="section" id="kpi">
+    <div class="section-header reveal">
+      <span class="section-num" style="color:var(--blue)">01</span>
+      <span class="section-title">핵심 성과 지표</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="kpi-grid reveal" style="animation-delay:.05s">
+      <div class="kpi-card blue" data-tip="PLBBUU 싱글 음반 지수 100만 돌파">
+        <div class="kpi-top">
+          <div class="kpi-icon">💿</div>
+          <div class="kpi-badge">▲ 신기록</div>
+        </div>
+        <div class="kpi-value">109<span style="font-size:1.2rem">만</span></div>
+        <div class="kpi-label">밀리언셀러 달성 (PLBBUU)</div>
+        <div class="kpi-accent-line"></div>
+      </div>
+      <div class="kpi-card purple" data-tip="ASTERUM : 134-1 초동 판매량">
+        <div class="kpi-top">
+          <div class="kpi-icon" style="background:var(--purple-bg)">📀</div>
+          <div class="kpi-badge">▲ 역대 최고</div>
+        </div>
+        <div class="kpi-value">56<span style="font-size:1.2rem">만</span></div>
+        <div class="kpi-label">미니 2집 초동 판매량</div>
+        <div class="kpi-accent-line" style="background:var(--purple)"></div>
+      </div>
+      <div class="kpi-card pink" data-tip="한터 주간 월드차트 1위 달성">
+        <div class="kpi-top">
+          <div class="kpi-icon" style="background:var(--pink-bg)">🌏</div>
+          <div class="kpi-badge">▲ 글로벌</div>
+        </div>
+        <div class="kpi-value">1<span style="font-size:1.2rem">위</span></div>
+        <div class="kpi-label">한터 주간 월드차트</div>
+        <div class="kpi-accent-line" style="background:var(--pink)"></div>
+      </div>
+      <div class="kpi-card green" data-tip="MBC 쇼! 음악중심 등 지상파 1위">
+        <div class="kpi-top">
+          <div class="kpi-icon" style="background:var(--green-bg)">🏆</div>
+          <div class="kpi-badge">▲ 지상파</div>
+        </div>
+        <div class="kpi-value">1<span style="font-size:1.2rem">위</span></div>
+        <div class="kpi-label">지상파 음악방송 1위</div>
+        <div class="kpi-accent-line" style="background:var(--green)"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pillars -->
+  <section class="section" id="pillars">
+    <div class="section-header reveal">
+      <span class="section-num" style="color:var(--purple)">02</span>
+      <span class="section-title">3대 성장 동력</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="reveal" style="animation-delay:.05s">
+      <div class="pillar-tabs">
+        <button class="pillar-tab active-blue" data-target="tech" onclick="switchPillar('tech',this)">⚙ 기술력</button>
+        <button class="pillar-tab" data-target="create" onclick="switchPillar('create',this)">🎵 자체 제작</button>
+        <button class="pillar-tab" data-target="human" onclick="switchPillar('human',this)">🫀 휴머니즘</button>
+      </div>
+
+      <!-- Tech -->
+      <div class="pillar-content active" id="pillar-tech">
+        <div class="pillar-panel">
+          <div class="pillar-panel-head">
+            <div class="pillar-panel-title" style="color:var(--blue)">초격차 기술력</div>
+            <div class="pillar-score-badge" style="color:var(--blue)">92</div>
+          </div>
+          <p class="pillar-panel-desc">실시간 모션 트래킹과 렌더링 기술로 AI 아이돌이 갖지 못하는 '라이브의 생동감'을 확보. 사전 렌더링 영상과 달리 실제 아티스트의 표정·춤선을 즉각 투영.</p>
+          <div class="pillar-meter"><div class="pillar-meter-fill" data-w="92" style="background:var(--blue)"></div></div>
+          <div class="pillar-tags">
+            <span class="pillar-ptag" style="border-color:var(--blue);color:var(--blue)">실시간 렌더링</span>
+            <span class="pillar-ptag" style="border-color:var(--blue);color:var(--blue)">모션 트래킹</span>
+            <span class="pillar-ptag" style="border-color:var(--blue);color:var(--blue)">라이브 소통</span>
+          </div>
+        </div>
+        <div class="pillar-panel">
+          <div class="pillar-panel-head">
+            <div class="pillar-panel-title" style="color:var(--purple)">기술적 투명성</div>
+            <div class="pillar-score-badge" style="color:var(--purple)">88</div>
+          </div>
+          <p class="pillar-panel-desc">하드웨어 한계로 발생하는 '뚝딱거림' 오류를 숨기지 않고 콘텐츠화. 기술 너머 '실제로 반응하는 존재'를 확인시켜 팬덤 심리 장벽을 허물고 몰입 강화.</p>
+          <div class="pillar-meter"><div class="pillar-meter-fill" data-w="88" style="background:var(--purple)"></div></div>
+          <div class="pillar-tags">
+            <span class="pillar-ptag" style="border-color:var(--purple);color:var(--purple)">기술 투명성</span>
+            <span class="pillar-ptag" style="border-color:var(--purple);color:var(--purple)">결함의 콘텐츠화</span>
+            <span class="pillar-ptag" style="border-color:var(--purple);color:var(--purple)">신뢰 강화</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Create -->
+      <div class="pillar-content" id="pillar-create">
+        <div class="pillar-panel">
+          <div class="pillar-panel-head">
+            <div class="pillar-panel-title" style="color:var(--pink)">자체 제작 역량</div>
+            <div class="pillar-score-badge" style="color:var(--pink)">100</div>
+          </div>
+          <p class="pillar-panel-desc">외부 작곡가의 곡 수급 제안에도 불구하고 멤버들이 직접 창작한 곡만으로 앨범 구성. WAY 4 LUV 등 전곡 음원 차트 상위권 안착.</p>
+          <div class="pillar-meter"><div class="pillar-meter-fill" data-w="100" style="background:var(--pink)"></div></div>
+          <div class="pillar-tags">
+            <span class="pillar-ptag" style="border-color:var(--pink);color:var(--pink)">전곡 자체 창작</span>
+            <span class="pillar-ptag" style="border-color:var(--pink);color:var(--pink)">외부 의존 Zero</span>
+          </div>
+        </div>
+        <div class="pillar-panel">
+          <div class="pillar-panel-head">
+            <div class="pillar-panel-title" style="color:var(--red)">완벽주의 QA</div>
+            <div class="pillar-score-badge" style="color:var(--red)">95</div>
+          </div>
+          <p class="pillar-panel-desc">리더 예준은 "오점을 남기고 싶지 않다"는 기치 아래 마음에 들지 않는 곡은 과감히 폐기. 엄격한 QA 과정이 음악적 신뢰도를 담보.</p>
+          <div class="pillar-meter"><div class="pillar-meter-fill" data-w="95" style="background:var(--red)"></div></div>
+          <div class="pillar-tags">
+            <span class="pillar-ptag" style="border-color:var(--red);color:var(--red)">완벽주의</span>
+            <span class="pillar-ptag" style="border-color:var(--red);color:var(--red)">품질 보증</span>
+            <span class="pillar-ptag" style="border-color:var(--red);color:var(--red)">음악 신뢰도</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Human -->
+      <div class="pillar-content" id="pillar-human">
+        <div class="pillar-panel">
+          <div class="pillar-panel-head">
+            <div class="pillar-panel-title" style="color:var(--green)">사람 냄새 철학</div>
+            <div class="pillar-score-badge" style="color:var(--green)">85</div>
+          </div>
+          <p class="pillar-panel-desc">블래스트 이성구 대표가 천명한 '사람 냄새' 철학. 아바타 외피 안에 실존 아티스트의 인격을 온전히 보전하여 IP 매력 극대화와 리스크 관리를 동시 달성.</p>
+          <div class="pillar-meter"><div class="pillar-meter-fill" data-w="85" style="background:var(--green)"></div></div>
+          <div class="pillar-tags">
+            <span class="pillar-ptag" style="border-color:var(--green);color:var(--green)">인격 보전</span>
+            <span class="pillar-ptag" style="border-color:var(--green);color:var(--green)">리스크 분산</span>
+          </div>
+        </div>
+        <div class="pillar-panel">
+          <div class="pillar-panel-head">
+            <div class="pillar-panel-title" style="color:var(--blue)">인간적 결함</div>
+            <div class="pillar-score-badge" style="color:var(--blue)">90</div>
+          </div>
+          <p class="pillar-panel-desc">돌고래 설정인 리더 예준의 해산물 사랑 — '탈 비건 돌고래' 에피소드가 설정과 실제 성격의 충돌을 만들어내며 캐릭터를 살아 숨쉬는 존재로 인식하게 함.</p>
+          <div class="pillar-meter"><div class="pillar-meter-fill" data-w="90" style="background:var(--blue)"></div></div>
+          <div class="pillar-tags">
+            <span class="pillar-ptag" style="border-color:var(--blue);color:var(--blue)">지인 추천제</span>
+            <span class="pillar-ptag" style="border-color:var(--blue);color:var(--blue)">자연스러운 케미</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chart + Timeline -->
+  <section class="section" id="chart">
+    <div class="section-header reveal">
+      <span class="section-num" style="color:var(--pink)">03</span>
+      <span class="section-title">실적 & 마일스톤</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="chart-row reveal" style="animation-delay:.05s">
+      <div class="card">
+        <div class="card-title">음반 판매량 추이 <span style="font-weight:300;font-size:10px">(단위: 만 장)</span></div>
+        <div id="salesBars"></div>
+        <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:18px">
+          <div class="card-title">성공 요인 구성비</div>
+          <div style="position:relative;height:200px">
+            <canvas id="donutChart"></canvas>
+          </div>
+          <div class="leg-list" style="flex-direction:row;flex-wrap:wrap;gap:12px;margin-top:12px" id="donutLeg"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">주요 마일스톤</div>
+        <div class="timeline">
+          <div class="tl-item" data-tip="버추얼 아이돌로서 K-팝 패러다임 전환 시작">
+            <div class="tl-dot"></div>
+            <div class="tl-date">2023 초반</div>
+            <div class="tl-event">플레이브 데뷔</div>
+          </div>
+          <div class="tl-item" data-tip="지상파 방송 1위 — 버추얼 아이돌 최초 기록">
+            <div class="tl-dot dot-blue"></div>
+            <div class="tl-date">2023 중반</div>
+            <div class="tl-event">지상파 음악방송 1위</div>
+            <span class="tl-badge" style="border-color:var(--blue);color:var(--blue)">차트 1위</span>
+          </div>
+          <div class="tl-item" data-tip="ASTERUM : 134-1 초동 56만 장">
+            <div class="tl-dot dot-purple"></div>
+            <div class="tl-date">미니 2집</div>
+            <div class="tl-event">ASTERUM 초동 56만 장</div>
+            <span class="tl-badge" style="border-color:var(--purple);color:var(--purple)">역대 최고</span>
+          </div>
+          <div class="tl-item" data-tip="멜론, 벅스 등 주요 음원차트 석권">
+            <div class="tl-dot dot-pink"></div>
+            <div class="tl-date">연속 성과</div>
+            <div class="tl-event">주요 음원차트 석권</div>
+            <span class="tl-badge" style="border-color:var(--pink);color:var(--pink)">차트 석권</span>
+          </div>
+          <div class="tl-item" data-tip="PLBBUU 음반 지수 100만 돌파">
+            <div class="tl-dot dot-red"></div>
+            <div class="tl-date">최근 싱글</div>
+            <div class="tl-event">PLBBUU 밀리언셀러</div>
+            <span class="tl-badge" style="border-color:var(--red);color:var(--red)">109만 장</span>
+          </div>
+          <div class="tl-item" data-tip="한터 주간 월드차트 1위 — 글로벌 팬덤 확인">
+            <div class="tl-dot dot-green"></div>
+            <div class="tl-date">현재</div>
+            <div class="tl-event">한터 월드차트 1위</div>
+            <span class="tl-badge" style="border-color:var(--green);color:var(--green)">글로벌 확장</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Score -->
+  <section class="section">
+    <div class="section-header reveal">
+      <span class="section-num" style="color:var(--red)">04</span>
+      <span class="section-title">전략 요소 평가</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="card reveal" style="animation-delay:.05s">
+      <div class="score-grid" id="scoreGrid"></div>
+    </div>
+  </section>
+
+  <!-- Members -->
+  <section class="section" id="members">
+    <div class="section-header reveal">
+      <span class="section-num" style="color:var(--green)">05</span>
+      <span class="section-title">멤버별 역할 분담</span>
+      <div class="section-line"></div>
+    </div>
+    <div class="members-grid reveal" style="animation-delay:.05s">
+      <div class="member-card blue" onclick="toggleMember(this)">
+        <div class="member-role" style="color:var(--blue)">작곡 &amp; 프로듀싱</div>
+        <div class="member-names">예준 · 노아 · 은호</div>
+        <div class="member-desc">전곡 작사·작곡·프로듀싱 주도. 외부 작곡가 의존 없이 독보적 팀 색깔 확립.</div>
+        <div class="member-expand">
+          <div class="member-expand-inner">
+            리더 예준은 "오점을 남기고 싶지 않다"는 기치 아래 마음에 들지 않는 곡은 과감히 폐기하는 완벽주의 QA 원칙을 고수한다. WAY 4 LUV 등 전곡이 음원 차트 상위권에 안착하며 팬덤을 넘어 대중적 음악 신뢰도를 확보했다. 지인 추천제로 결성된 멤버 간의 깊은 신뢰가 창작 시너지를 극대화한다.
+          </div>
+        </div>
+        <div class="member-toggle">
+          자세히 보기 <span class="toggle-arrow">↓</span>
+        </div>
+      </div>
+      <div class="member-card green" onclick="toggleMember(this)">
+        <div class="member-role" style="color:var(--green)">안무 &amp; 퍼포먼스</div>
+        <div class="member-names">밤비 · 하민</div>
+        <div class="member-desc">안무 직접 제작 및 무대 퍼포먼스 기획. 버추얼 환경에 특화된 무대 연출 담당.</div>
+        <div class="member-expand">
+          <div class="member-expand-inner">
+            댄스라인 밤비와 하민은 단순 퍼포머를 넘어 안무를 직접 창작하고 버추얼 아이돌만의 특별한 무대 매력을 기획한다. 실시간 모션 트래킹 기술과 결합된 이들의 퍼포먼스는 오프라인 활동의 제약을 극복하고 강력한 유대감을 형성하는 핵심 동력이 된다.
+          </div>
+        </div>
+        <div class="member-toggle">
+          자세히 보기 <span class="toggle-arrow">↓</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+/* ── Sales bars ── */
+const sales = [
+  { label: '미니 1집', val: 30, color: '#4a8eff' },
+  { label: '미니 2집', val: 56, color: '#9b6dff' },
+  { label: 'PLBBUU',  val: 109, color: '#ff5fa0' },
+];
+const salesEl = document.getElementById('salesBars');
+sales.forEach(d => {
+  const pct = Math.round(d.val / 109 * 100);
+  const row = document.createElement('div');
+  row.className = 'sales-bar-row';
+  row.innerHTML = `
+    <div class="sales-label">${d.label}</div>
+    <div class="sales-track">
+      <div class="sales-fill" data-pct="${pct}" style="background:${d.color}">
+        <span class="sales-val">${d.val}만</span>
+      </div>
+    </div>`;
+  salesEl.appendChild(row);
+});
+
+/* ── Donut ── */
+const donutData = [
+  { label: '기술력', val: 35, color: '#4a8eff' },
+  { label: '자체 제작', val: 33, color: '#9b6dff' },
+  { label: '휴머니즘', val: 32, color: '#2ddc8a' },
+];
+const dCtx = document.getElementById('donutChart').getContext('2d');
+new Chart(dCtx, {
+  type: 'doughnut',
+  data: {
+    labels: donutData.map(d => d.label),
+    datasets: [{ data: donutData.map(d => d.val), backgroundColor: donutData.map(d => d.color), borderWidth: 0, hoverOffset: 6 }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}%` } } }
+  }
+});
+const legEl = document.getElementById('donutLeg');
+donutData.forEach(d => {
+  legEl.innerHTML += `<div class="leg-item"><div class="leg-dot" style="background:${d.color}"></div><span class="leg-label">${d.label}</span><span class="leg-pct" style="color:${d.color}">${d.val}%</span></div>`;
+});
+
+/* ── Score grid ── */
+const scores = [
+  { name: '실시간 렌더링', val: 95, color: '#4a8eff' },
+  { name: '팬덤 충성도',   val: 92, color: '#9b6dff' },
+  { name: '자체 작곡',     val: 100, color: '#ff5fa0' },
+  { name: '글로벌 파급력', val: 78, color: '#2ddc8a' },
+  { name: '기술 투명성',   val: 88, color: '#4a8eff' },
+  { name: '인격 진정성',   val: 90, color: '#ff4f4f' },
+  { name: '퍼포먼스',      val: 87, color: '#9b6dff' },
+  { name: '리스크 관리',   val: 82, color: '#2ddc8a' },
+];
+const sg = document.getElementById('scoreGrid');
+scores.forEach(s => {
+  sg.innerHTML += `
+    <div class="score-item">
+      <div class="score-head">
+        <span class="score-name">${s.name}</span>
+        <span class="score-num" style="color:${s.color}">${s.val}</span>
+      </div>
+      <div class="score-track">
+        <div class="score-fill" data-w="${s.val}" style="background:${s.color}"></div>
+      </div>
+    </div>`;
+});
+
+/* ── Pillar tab switch ── */
+function switchPillar(id, btn) {
+  document.querySelectorAll('.pillar-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.pillar-tab').forEach(el => {
+    el.classList.remove('active-blue','active-purple','active-green','active-pink','active-red');
+  });
+  document.getElementById('pillar-' + id).classList.add('active');
+  const colorMap = { tech: 'blue', create: 'purple', human: 'green' };
+  btn.classList.add('active-' + colorMap[id]);
+  animateFills(document.getElementById('pillar-' + id));
+}
+
+/* ── Member expand ── */
+function toggleMember(card) {
+  card.classList.toggle('open');
+}
+
+/* ── Tooltip ── */
+const tip = document.getElementById('tooltip');
+document.querySelectorAll('[data-tip]').forEach(el => {
+  el.addEventListener('mouseenter', e => {
+    tip.textContent = el.dataset.tip;
+    tip.classList.add('show');
+  });
+  el.addEventListener('mousemove', e => {
+    tip.style.left = (e.clientX + 14) + 'px';
+    tip.style.top  = (e.clientY - 10) + 'px';
+  });
+  el.addEventListener('mouseleave', () => tip.classList.remove('show'));
+});
+
+/* ── Animate fills ── */
+function animateFills(container) {
+  container.querySelectorAll('[data-pct]').forEach(el => { el.style.width = el.dataset.pct + '%'; });
+  container.querySelectorAll('[data-w]').forEach(el => { el.style.width = el.dataset.w + '%'; });
+}
+
+/* ── IntersectionObserver ── */
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    entry.target.classList.add('visible');
+    animateFills(entry.target);
+    observer.unobserve(entry.target);
+  });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+/* ── Init active pillar fills ── */
+animateFills(document.getElementById('pillar-tech'));
+</script>
+</body>
+</html>
+
